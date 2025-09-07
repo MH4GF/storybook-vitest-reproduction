@@ -1,36 +1,67 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Storybook Vitest Browser Instance Bug Reproduction
 
-## Getting Started
+This repository demonstrates a bug in Storybook 9.1.3 with addon-vitest when using Vitest 3's `browser.instances` configuration.
 
-First, run the development server:
+## Bug Description
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+When using the recommended `browser.instances` syntax in Vitest configuration with Storybook addon-vitest, the following error occurs:
+
+```
+Error: Cannot define a nested project for a chromium browser. The project name "storybook (chromium)" was already defined.
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Environment
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- **OS**: macOS 14.6
+- **Node.js**: 22.14.0  
+- **npm**: 10.9.2
+- **Storybook**: 9.1.3
+- **@storybook/addon-vitest**: 9.1.3
+- **vitest**: 3.0.9
+- **@vitest/browser**: 3.2.4
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Reproduction Steps
 
-## Learn More
+1. Clone this repository
+2. Install dependencies: `npm install`
+3. Run tests: `npx vitest run`
+4. Observe the error (if reproduced)
 
-To learn more about Next.js, take a look at the following resources:
+## Configuration
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The problematic configuration is in `vitest.config.ts`:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```typescript
+browser: {
+  enabled: true,
+  headless: true,
+  provider: 'playwright',
+  instances: [{ browser: 'chromium' }] // This causes the error
+}
+```
 
-## Deploy on Vercel
+## Workaround
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Replace the `instances` configuration with the deprecated `name` property:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```typescript
+browser: {
+  enabled: true,
+  headless: true,
+  provider: 'playwright',
+  name: 'chromium' // Deprecated but works
+}
+```
+
+## Related Issues
+
+- [Storybook Issue #30363](https://github.com/storybookjs/storybook/issues/30363)
+- [Storybook Issue #31624](https://github.com/storybookjs/storybook/issues/31624)
+
+## Root Cause
+
+The `@storybook/addon-vitest` plugin internally creates a project with name pattern `storybook:${configDir}`, and when Vitest 3's `browser.instances` is used, it generates a nested project named `storybook (chromium)` which conflicts with the plugin's internal naming scheme.
+
+---
+
+This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app) and configured with Storybook for component testing.
